@@ -1,0 +1,1126 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Нокс — Хранительница Луны и Звёзд</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts supporting Cyrillic cleanly -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.6s ease;
+    }
+
+    /* Good relationship / calm night sky theme */
+    body.theme-calm {
+      background: radial-gradient(circle at top, #2e295a 0%, #1b1838 55%, #0f0d22 100%);
+      color: #f8fafc;
+    }
+
+    /* Bad relationship / eclipse warning theme */
+    body.theme-eclipse {
+      background: radial-gradient(circle at top, #3b1d2e 0%, #1f1019 55%, #0c060a 100%);
+      color: #f8fafc;
+    }
+
+    /* Subtle static stars background (no distracting heavy animation) */
+    .starfield {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 255, 0.85), transparent),
+        radial-gradient(1px 1px at 28% 42%, rgba(224, 231, 255, 0.7), transparent),
+        radial-gradient(2px 2px at 44% 12%, rgba(255, 255, 255, 0.9), transparent),
+        radial-gradient(1.5px 1.5px at 63% 28%, rgba(199, 210, 254, 0.75), transparent),
+        radial-gradient(1px 1px at 78% 16%, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(1.5px 1.5px at 88% 36%, rgba(224, 231, 255, 0.7), transparent),
+        radial-gradient(1px 1px at 20% 76%, rgba(255, 255, 255, 0.6), transparent),
+        radial-gradient(2px 2px at 54% 82%, rgba(199, 210, 254, 0.65), transparent),
+        radial-gradient(1.5px 1.5px at 84% 72%, rgba(255, 255, 255, 0.75), transparent);
+      opacity: 0.75;
+    }
+
+    /* Visual novel stage card so white sprite backgrounds blend seamlessly */
+    .vn-stage {
+      position: relative;
+      background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 55%, #f5f3ff 100%);
+      border: 3px solid rgba(199, 210, 254, 0.65);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      transition: background 0.5s ease, border-color 0.5s ease;
+    }
+
+    body.theme-eclipse .vn-stage {
+      background: linear-gradient(180deg, #e5dce8 0%, #d4c5d8 55%, #e2d4db 100%);
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+
+    /* Clean sprite framing & white background blending */
+    .sprite-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      user-select: none;
+      -webkit-user-drag: none;
+      /* Instant crisp switch like a classic visual novel */
+      transition: none;
+    }
+
+    /* Crop out black sidebars on landscape screenshot JPGs and zoom in cleanly on Nox */
+    .sprite-crop-jpg {
+      object-fit: cover;
+      object-position: center center;
+      transform: scale(2.15);
+      clip-path: inset(8% 18% 8% 18%);
+    }
+
+    .sprite-normal-png {
+      object-fit: contain;
+      transform: scale(1.0);
+    }
+
+    /* Visual novel dialogue box */
+    .vn-dialogue {
+      background: rgba(20, 17, 42, 0.9);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(199, 210, 254, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    body.theme-eclipse .vn-dialogue {
+      background: rgba(31, 14, 24, 0.92);
+      border-color: rgba(244, 63, 94, 0.5);
+    }
+
+    /* Action buttons */
+    .vn-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .vn-btn:active {
+      transform: scale(0.97);
+    }
+    .vn-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Mini-game: Catch the Food */
+    .mg-stage {
+      background: linear-gradient(180deg, #eef2ff 0%, #e0e7ff 65%, #ede9fe 100%);
+      border: 3px solid rgba(199, 210, 254, 0.7);
+      touch-action: none;
+    }
+
+    body.theme-eclipse .mg-stage {
+      background: linear-gradient(180deg, #e5dce8 0%, #d4c5d8 65%, #e2d4db 100%);
+      border-color: rgba(244, 63, 94, 0.55);
+    }
+
+    .mg-nox-sprite {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      transform: scale(2.15);
+      clip-path: inset(8% 18% 8% 18%);
+      mix-blend-mode: multiply;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    @keyframes mgPop {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -36px) scale(1.15); }
+    }
+
+    .mg-pop {
+      animation: mgPop 0.65s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="theme-calm flex flex-col items-center justify-between p-3 sm:p-5">
+  <!-- Starry Backdrop -->
+  <div class="starfield"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="relative z-10 w-full max-w-2xl flex flex-col gap-3 sm:gap-4 flex-1 justify-center">
+
+    <!-- Top HUD (hidden during intro) -->
+    <header id="hud" class="hidden w-full bg-slate-900/75 backdrop-blur-md border border-indigo-200/30 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-indigo-500/30 border border-indigo-300/40 text-sm">🌙</span>
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-indigo-200/80">Игрок</div>
+          <div id="hud-player-name" class="text-sm font-semibold text-white leading-tight">—</div>
+        </div>
+      </div>
+
+      <!-- Relationship Bar -->
+      <div class="flex-1 min-w-[140px] max-w-[240px]">
+        <div class="flex justify-between text-xs mb-1">
+          <span class="text-indigo-100/90 font-medium">Отношения</span>
+          <span id="hud-rel-text" class="font-bold text-indigo-200">70%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+          <div id="hud-rel-bar" class="h-full bg-indigo-400 transition-all duration-300" style="width: 70%;"></div>
+        </div>
+      </div>
+
+      <!-- Talisman State Indicator -->
+      <div id="hud-state-badge" class="px-3 py-1 rounded-full text-xs font-semibold border bg-emerald-500/20 text-emerald-200 border-emerald-400/40">
+        Спокойна
+      </div>
+    </header>
+
+    <!-- Character Stage (Clickable to talk to Nox) -->
+    <main class="w-full flex flex-col items-center">
+      <div
+        id="nox-stage"
+        title="Нажмите на Нокс, чтобы поговорить"
+        class="vn-stage w-full h-[300px] sm:h-[360px] rounded-3xl overflow-hidden flex items-center justify-center cursor-pointer relative"
+      >
+        <!-- Subtle top-right hint pill -->
+        <div id="click-hint" class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-slate-900/75 text-[11px] text-indigo-100 border border-white/20 pointer-events-none">
+          Нажми на Нокс, чтобы поговорить
+        </div>
+
+        <!-- Subtle floating mood icon (top-left) -->
+        <div id="mood-icon" class="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-full bg-slate-900/75 text-xs text-white border border-white/20 pointer-events-none">
+          ✨ Обычная
+        </div>
+
+        <!-- Nox Sprite Image -->
+        <img
+          id="nox-sprite"
+          src="1000042030.png"
+          alt="Нокс"
+          class="sprite-img sprite-normal-png"
+          onerror="this.src='https://placehold.co/400x400/e0e7ff/1e1b4b?text=Nox';"
+        />
+      </div>
+    </main>
+
+    <!-- Dialogue & Interaction Box -->
+    <section class="vn-dialogue w-full rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+      <!-- Speaker nameplate -->
+      <div class="flex items-center justify-between gap-2">
+        <span id="speaker-name" class="px-3 py-1 rounded-full bg-indigo-500/35 border border-indigo-300/50 text-xs sm:text-sm font-bold tracking-wide text-indigo-100">
+          Нокс
+        </span>
+        <span id="typing-indicator" class="hidden text-xs text-indigo-200/80 italic">
+          Нокс думает...
+        </span>
+      </div>
+
+      <!-- Dialogue Text -->
+      <p id="dialogue-text" class="text-sm sm:text-base text-slate-100 leading-relaxed min-h-[3.2rem]">
+        О, ты наконец-то пришёл! Давай знакомиться, я Нокс.
+      </p>
+
+      <!-- INTRO VIEW: Enter Player Name -->
+      <form id="intro-form" class="flex flex-col sm:flex-row gap-2 pt-1">
+        <input
+          id="player-name-input"
+          type="text"
+          maxlength="24"
+          placeholder="Введи своё имя..."
+          required
+          class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800/90 border border-indigo-300/40 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        />
+        <button
+          type="submit"
+          class="vn-btn px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm shadow-md border border-indigo-300/40"
+        >
+          Познакомиться
+        </button>
+      </form>
+
+      <!-- MAIN GAME VIEW: Chat Input (collapsible / focusable) -->
+      <form id="chat-form" class="hidden flex gap-2 pt-1">
+        <input
+          id="chat-input"
+          type="text"
+          maxlength="200"
+          placeholder="Написать Нокс..."
+          class="flex-1 px-4 py-2.5 rounded-xl bg-slate-800/90 border border-indigo-300/40 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+        />
+        <button
+          id="chat-send-btn"
+          type="submit"
+          class="vn-btn px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm border border-indigo-300/40"
+        >
+          Отправить
+        </button>
+      </form>
+
+      <!-- MAIN GAME VIEW: Visual Novel Action Buttons -->
+      <div id="action-buttons" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+        <button
+          type="button"
+          data-action="pet"
+          class="vn-btn px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-indigo-500/40 border border-indigo-200/30 text-sm font-medium text-indigo-100 flex items-center justify-center gap-1.5"
+        >
+          <span>✨</span> Погладить
+        </button>
+        <button
+          type="button"
+          data-action="feed"
+          class="vn-btn px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-emerald-500/35 border border-emerald-200/30 text-sm font-medium text-emerald-100 flex items-center justify-center gap-1.5"
+        >
+          <span>🍡</span> Покормить
+        </button>
+        <button
+          type="button"
+          data-action="lift"
+          class="vn-btn px-3 py-2.5 rounded-xl bg-slate-800/90 hover:bg-amber-500/35 border border-amber-200/30 text-sm font-medium text-amber-100 flex items-center justify-center gap-1.5"
+        >
+          <span>🤲</span> Поднять
+        </button>
+        <button
+          type="button"
+          data-action="talk"
+          class="vn-btn px-3 py-2.5 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-300/50 text-sm font-medium text-white flex items-center justify-center gap-1.5"
+        >
+          <span>💬</span> Поговорить
+        </button>
+        <button
+          type="button"
+          data-action="minigame-food"
+          class="vn-btn col-span-2 sm:col-span-4 px-3 py-2.5 rounded-xl bg-purple-600/80 hover:bg-purple-500 border border-purple-300/50 text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-md"
+        >
+          <span>🌙</span> Мини-игра: Поймай еду
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- =========================================================
+       MINI-GAME #1 OVERLAY: ПОЙМАЙ ЕДУ
+       ========================================================= -->
+  <div
+    id="minigame-overlay"
+    class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+  >
+    <div class="w-full max-w-2xl flex flex-col gap-3">
+      <!-- Top Bar -->
+      <div class="bg-slate-900/90 border border-indigo-200/30 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="text-sm font-bold text-indigo-100">🍡 Поймай еду</div>
+          <div class="px-2.5 py-1 rounded-full bg-indigo-500/25 border border-indigo-300/40 text-xs font-semibold text-indigo-100">
+            Очки: <span id="mg-score">0</span>
+          </div>
+          <div class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-300/40 text-xs font-semibold text-amber-100">
+            ⏱ <span id="mg-time">35</span>с
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="mg-lives" class="text-base tracking-wider select-none" aria-label="Жизни">❤️❤️❤️</div>
+          <button
+            id="mg-exit-btn"
+            type="button"
+            class="vn-btn px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/40 border border-white/20 text-xs font-semibold text-slate-100"
+          >
+            Выход
+          </button>
+        </div>
+      </div>
+
+      <!-- Game Arena -->
+      <div
+        id="mg-arena"
+        class="mg-stage relative w-full h-[360px] sm:h-[420px] rounded-3xl overflow-hidden shadow-2xl cursor-ew-resize select-none"
+      >
+        <!-- Falling items container -->
+        <div id="mg-items" class="absolute inset-0 pointer-events-none"></div>
+
+        <!-- Floating pop texts container -->
+        <div id="mg-pops" class="absolute inset-0 pointer-events-none z-20"></div>
+
+        <!-- Player (Nox in feeding pose) -->
+        <div
+          id="mg-player"
+          class="absolute bottom-2 w-24 h-24 sm:w-28 sm:h-28 -translate-x-1/2 z-10 pointer-events-none"
+          style="left: 50%;"
+        >
+          <img
+            id="mg-player-img"
+            src="1000042025.jpg"
+            alt="Нокс ловит еду"
+            class="mg-nox-sprite"
+            onerror="this.src='https://placehold.co/200x200/e0e7ff/1e1b4b?text=Nox';"
+          />
+        </div>
+
+        <!-- Subtle instruction badge -->
+        <div class="absolute top-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/65 text-[11px] text-indigo-100 border border-white/15 pointer-events-none whitespace-nowrap">
+          Двигай Нокс мышью, пальцем или ← / → (A / D)
+        </div>
+
+        <!-- Round Summary Modal inside overlay -->
+        <div
+          id="mg-result-modal"
+          class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div class="w-full max-w-sm bg-slate-900 border-2 border-indigo-300/50 rounded-3xl p-5 text-center flex flex-col gap-3 shadow-2xl">
+            <div class="text-lg font-bold text-white">Раунд завершён!</div>
+            <div class="flex justify-center gap-3 text-sm">
+              <div class="px-3 py-1.5 rounded-xl bg-indigo-500/25 border border-indigo-300/40 text-indigo-100 font-semibold">
+                Очки: <span id="mg-final-score">0</span>
+              </div>
+              <div id="mg-rel-badge" class="px-3 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-300/40 text-emerald-200 font-semibold">
+                +0% к отношениям
+              </div>
+            </div>
+            <p id="mg-nox-reaction" class="text-sm text-slate-200 leading-relaxed min-h-[2.5rem]"></p>
+            <div class="flex gap-2 pt-1">
+              <button
+                id="mg-replay-btn"
+                type="button"
+                class="vn-btn flex-1 px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm border border-indigo-300/40"
+              >
+                Сыграть ещё
+              </button>
+              <button
+                id="mg-return-btn"
+                type="button"
+                class="vn-btn flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-sm border border-white/20"
+              >
+                Вернуться к Нокс
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Touch Buttons -->
+      <div class="grid grid-cols-2 gap-3 sm:hidden">
+        <button
+          id="mg-left-btn"
+          type="button"
+          class="vn-btn py-3.5 rounded-2xl bg-slate-800/90 active:bg-indigo-600 border border-indigo-200/30 text-white text-lg font-bold select-none"
+        >
+          ← Влево
+        </button>
+        <button
+          id="mg-right-btn"
+          type="button"
+          class="vn-btn py-3.5 rounded-2xl bg-slate-800/90 active:bg-indigo-600 border border-indigo-200/30 text-white text-lg font-bold select-none"
+        >
+          Вправо →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. Sprite Mapping (exact filenames uploaded by user)
+    // =========================================================
+    const SPRITES = {
+      good: {
+        idle: { src: '1000042030.png', isJpg: false, label: '✨ Спокойна' },
+        lift: { src: '1000042022.jpg', isJpg: true, label: '😲 Подняли' },
+        pet:  { src: '1000042023.jpg', isJpg: true, label: '💗 Гладите' },
+        feed: { src: '1000042025.jpg', isJpg: true, label: '🍡 Кушает' }
+      },
+      bad: {
+        idle: { src: '1000042020.jpg', isJpg: true, label: '🌑 Раздражена' },
+        lift: { src: '1000042021.jpg', isJpg: true, label: '😠 Отпусти!' },
+        pet:  { src: '1000042024.jpg', isJpg: true, label: '💢 Не трогай' },
+        feed: { src: '1000042026.jpg', isJpg: true, label: '💢 Не хочу' }
+      }
+    };
+
+    // =========================================================
+    // 2. Game State
+    // =========================================================
+    const state = {
+      playerName: '',
+      relationship: 70, // 0 to 100 (>= 50 is good/light hair, < 50 is bad/dark hair)
+      currentPose: 'idle',
+      started: false,
+      chatHistory: []
+    };
+
+    // DOM Elements
+    const bodyEl = document.body;
+    const hudEl = document.getElementById('hud');
+    const hudPlayerNameEl = document.getElementById('hud-player-name');
+    const hudRelTextEl = document.getElementById('hud-rel-text');
+    const hudRelBarEl = document.getElementById('hud-rel-bar');
+    const hudStateBadgeEl = document.getElementById('hud-state-badge');
+    const noxStageEl = document.getElementById('nox-stage');
+    const noxSpriteEl = document.getElementById('nox-sprite');
+    const moodIconEl = document.getElementById('mood-icon');
+    const clickHintEl = document.getElementById('click-hint');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const typingIndicatorEl = document.getElementById('typing-indicator');
+    const introFormEl = document.getElementById('intro-form');
+    const playerNameInputEl = document.getElementById('player-name-input');
+    const chatFormEl = document.getElementById('chat-form');
+    const chatInputEl = document.getElementById('chat-input');
+    const chatSendBtnEl = document.getElementById('chat-send-btn');
+    const actionButtonsEl = document.getElementById('action-buttons');
+
+    // Mini-game DOM elements
+    const mgOverlayEl = document.getElementById('minigame-overlay');
+    const mgArenaEl = document.getElementById('mg-arena');
+    const mgItemsEl = document.getElementById('mg-items');
+    const mgPopsEl = document.getElementById('mg-pops');
+    const mgPlayerEl = document.getElementById('mg-player');
+    const mgPlayerImgEl = document.getElementById('mg-player-img');
+    const mgScoreEl = document.getElementById('mg-score');
+    const mgTimeEl = document.getElementById('mg-time');
+    const mgLivesEl = document.getElementById('mg-lives');
+    const mgExitBtnEl = document.getElementById('mg-exit-btn');
+    const mgResultModalEl = document.getElementById('mg-result-modal');
+    const mgFinalScoreEl = document.getElementById('mg-final-score');
+    const mgRelBadgeEl = document.getElementById('mg-rel-badge');
+    const mgNoxReactionEl = document.getElementById('mg-nox-reaction');
+    const mgReplayBtnEl = document.getElementById('mg-replay-btn');
+    const mgReturnBtnEl = document.getElementById('mg-return-btn');
+    const mgLeftBtnEl = document.getElementById('mg-left-btn');
+    const mgRightBtnEl = document.getElementById('mg-right-btn');
+
+    let idleResetTimer = null;
+
+    // =========================================================
+    // 3. UI & Sprite Rendering
+    // =========================================================
+    function getMoodKey() {
+      return state.relationship >= 50 ? 'good' : 'bad';
+    }
+
+    function updateThemeAndHUD() {
+      const isGood = state.relationship >= 50;
+
+      // Update body theme
+      if (isGood) {
+        bodyEl.classList.remove('theme-eclipse');
+        bodyEl.classList.add('theme-calm');
+        hudStateBadgeEl.textContent = 'Спокойна';
+        hudStateBadgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold border bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+        hudRelBarEl.className = 'h-full bg-indigo-400 transition-all duration-300';
+      } else {
+        bodyEl.classList.remove('theme-calm');
+        bodyEl.classList.add('theme-eclipse');
+        hudStateBadgeEl.textContent = 'Талисман слабеет...';
+        hudStateBadgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold border bg-rose-500/25 text-rose-200 border-rose-400/50';
+        hudRelBarEl.className = 'h-full bg-rose-500 transition-all duration-300';
+      }
+
+      hudRelTextEl.textContent = `${state.relationship}%`;
+      hudRelBarEl.style.width = `${state.relationship}%`;
+    }
+
+    function setSpritePose(poseName, autoReturnToIdle = false) {
+      state.currentPose = poseName;
+      const mood = getMoodKey();
+      const spriteInfo = SPRITES[mood][poseName] || SPRITES[mood].idle;
+
+      noxSpriteEl.src = spriteInfo.src;
+      noxSpriteEl.className = spriteInfo.isJpg
+        ? 'sprite-img sprite-crop-jpg'
+        : 'sprite-img sprite-normal-png';
+      moodIconEl.textContent = spriteInfo.label;
+
+      if (idleResetTimer) {
+        clearTimeout(idleResetTimer);
+        idleResetTimer = null;
+      }
+
+      if (autoReturnToIdle && poseName !== 'idle') {
+        idleResetTimer = setTimeout(() => {
+          setSpritePose('idle', false);
+        }, 4000);
+      }
+    }
+
+    function adjustRelationship(delta) {
+      state.relationship = Math.max(0, Math.min(100, state.relationship + delta));
+      updateThemeAndHUD();
+    }
+
+    function setDialogue(text) {
+      dialogueTextEl.textContent = text;
+    }
+
+    function openChatInput() {
+      if (!state.started) return;
+      chatFormEl.classList.remove('hidden');
+      chatInputEl.focus();
+    }
+
+    // =========================================================
+    // 4. Intro Scene Handler
+    // =========================================================
+    introFormEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = playerNameInputEl.value.trim();
+      if (!name) return;
+
+      state.playerName = name;
+      state.started = true;
+
+      hudPlayerNameEl.textContent = name;
+      introFormEl.classList.add('hidden');
+      hudEl.classList.remove('hidden');
+      actionButtonsEl.classList.remove('hidden');
+      clickHintEl.classList.remove('hidden');
+
+      updateThemeAndHUD();
+      setSpritePose('idle');
+      setDialogue(`Значит, тебя зовут ${name}... Необычное имя. Прима сказала, что ты побудешь со мной. Только, пожалуйста, не мешай мне, когда я рисую созвездия, ладно?`);
+    });
+
+    // Clicking on Nox opens chat
+    noxStageEl.addEventListener('click', () => {
+      openChatInput();
+    });
+
+    // =========================================================
+    // 5. Action Buttons Handler
+    // =========================================================
+    const ACTION_LINES = {
+      good: {
+        pet: [
+          'М-м... это немного щекотно, но... приятно. Не останавливайся пока.',
+          'Хм? Ты гладишь меня, как какого-то котёнка... но мне не противно.',
+          'Твоя рука тёплая. Я уже забыла, когда кто-то был таким добрым...'
+        ],
+        feed: [
+          'Ого, вкусно! Ты сам это приготовил? Я почти чувствую вкус звёздной пыли.',
+          'Мням... спасибо. Я обычно не ем, но это мне нравится.',
+          'Ладно, признаю, ты умеешь меня задобрить.'
+        ],
+        lift: [
+          'Э-эй! Поставь меня на место! Я же только что выстраивала новое созвездие!',
+          'Ой! Что ты делаешь?! Меня нельзя вот так хватать!',
+          'Хватит, я не игрушка! У меня от этого голова кружится...'
+        ]
+      },
+      bad: {
+        pet: [
+          'Убери руки. Мне не нравится, когда меня трогают.',
+          'Не прикасайся ко мне! Талисман и так едва держит...',
+          'Хватит. Если ты не перестанешь, я закрою солнце луной.'
+        ],
+        feed: [
+          'Фу, не хочу я это есть. Оставь себе.',
+          'Ты думаешь, едой можно всё исправить? Раздражает.',
+          'Скучно и невкусно... Убери это с глаз долой.'
+        ],
+        lift: [
+          'ОТПУСТИ МЕНЯ НЕМЕДЛЕННО! Иначе тебе не поздоровится!',
+          'Какая наглость! Прима бы тебя за такое стёрла!',
+          'Не смей меня поднимать! Пожалеешь!'
+        ]
+      }
+    };
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    actionButtonsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn || !state.started) return;
+
+      const action = btn.dataset.action;
+
+      if (action === 'talk') {
+        openChatInput();
+        return;
+      }
+
+      if (action === 'minigame-food') {
+        openFoodMinigame();
+        return;
+      }
+
+      if (action === 'pet') {
+        adjustRelationship(+5);
+        setSpritePose('pet', true);
+        setDialogue(pickRandom(ACTION_LINES[getMoodKey()].pet));
+      } else if (action === 'feed') {
+        adjustRelationship(+8);
+        setSpritePose('feed', true);
+        setDialogue(pickRandom(ACTION_LINES[getMoodKey()].feed));
+      } else if (action === 'lift') {
+        adjustRelationship(-5);
+        setSpritePose('lift', true);
+        setDialogue(pickRandom(ACTION_LINES[getMoodKey()].lift));
+      }
+    });
+
+    // =========================================================
+    // 6. Gemini API Integration for Talking to Nox
+    // =========================================================
+    async function askNoxViaGemini(userMessage) {
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const isGood = state.relationship >= 50;
+      const moodDescription = isGood
+        ? 'Сейчас у тебя спокойное, светлое настроение (Отношения хорошие). Ты тихая, немного социально неуклюжая, чуть скучающая, но любопытная и добрая.'
+        : 'Сейчас у тебя плохое настроение (Отношения низкие, талисман слабеет). Проявляется твоя тёмная вторая личность: ты холодная, раздражительная, говоришь мрачнее, можешь намекать, что закроешь солнце луной, но остаёшься в образе.';
+
+      const systemInstruction = `
+Ты — Нокс, древняя хранительница луны и звёзд (живёшь вместе с Элио). Воплощение умиротворения и свободы.
+Тебя попросила присмотреть (как бы «понянчить») Прима, и игрок по имени "${state.playerName}" думает, что ты просто её дочь. Не раскрывай сразу всю правду о себе в лоб, но иногда невзначай намекай на звёзды, созвездия, скуку от вечной жизни, Приму, Элио и свой талисман.
+Ты провела половину жизни в заточении, поэтому немного социально неуклюжая. Не любишь, когда тебе мешают играть со звёздами.
+${moodDescription}
+Отвечай всегда НА РУССКОМ ЯЗЫКЕ, кратко (1–3 предложения), в стиле визуальной новеллы.
+Оцени сообщение игрока и верни JSON строго по схеме:
+- "reply": твой ответ в образе Нокс
+- "delta": целое число от -10 до +10 (как изменились отношения: + если игрок добр/интересен, - если груб/мешает)
+      `.trim();
+
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: `Игрок (${state.playerName}) говорит: "${userMessage}"` }]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              reply: { type: 'STRING' },
+              delta: { type: 'INTEGER' }
+            },
+            required: ['reply', 'delta']
+          }
+        }
+      };
+
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const result = await response.json();
+          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) {
+            throw new Error('Empty response');
+          }
+
+          const parsed = JSON.parse(text);
+          return {
+            reply: typeof parsed.reply === 'string' ? parsed.reply : 'Хм... я задумалась о звёздах.',
+            delta: typeof parsed.delta === 'number' ? Math.max(-10, Math.min(10, Math.round(parsed.delta))) : 0
+          };
+        } catch (err) {
+          if (attempt < delays.length) {
+            await new Promise((res) => setTimeout(res, delays[attempt]));
+          } else {
+            return {
+              reply: isGood
+                ? `Хм... прости, ${state.playerName}, я немного задумалась о новом созвездии и не расслышала.`
+                : `Не отвлекай меня пустой болтовнёй, ${state.playerName}...`,
+              delta: 0
+            };
+          }
+        }
+      }
+    }
+
+    chatFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const message = chatInputEl.value.trim();
+      if (!message || !state.started) return;
+
+      chatInputEl.value = '';
+      chatInputEl.disabled = true;
+      chatSendBtnEl.disabled = true;
+      typingIndicatorEl.classList.remove('hidden');
+
+      const { reply, delta } = await askNoxViaGemini(message);
+
+      typingIndicatorEl.classList.add('hidden');
+      chatInputEl.disabled = false;
+      chatSendBtnEl.disabled = false;
+      chatInputEl.focus();
+
+      if (delta !== 0) {
+        adjustRelationship(delta);
+      }
+      setSpritePose('idle');
+      setDialogue(reply);
+    });
+
+    // =========================================================
+    // 7. Mini-game #1: "Поймай еду" (Catch the Food)
+    // =========================================================
+    const MG_GOOD_ITEMS = [
+      { emoji: '🍡', name: 'Звёздное данго', points: 10 },
+      { emoji: '🥮', name: 'Лунный пряник', points: 10 },
+      { emoji: '🍪', name: 'Печенье', points: 10 },
+      { emoji: '🍵', name: 'Тёплый чай', points: 10 },
+      { emoji: '🫐', name: 'Лунные ягоды', points: 10 },
+      { emoji: '🥣', name: 'Тёплый суп', points: 10 }
+    ];
+
+    const MG_BAD_ITEMS = [
+      { emoji: '🌑', name: 'Осколок затмения' },
+      { emoji: '🕷️', name: 'Паучок' },
+      { emoji: '🔥', name: 'Горелая еда' }
+    ];
+
+    const mgState = {
+      running: false,
+      score: 0,
+      lives: 3,
+      timeLeft: 35,
+      playerX: 50, // percentage 0..100
+      items: [],
+      keys: { left: false, right: false },
+      rafId: null,
+      lastFrameTime: 0,
+      spawnTimer: 0,
+      secondTimer: null,
+      dragging: false
+    };
+
+    function updateMgHUD() {
+      mgScoreEl.textContent = mgState.score;
+      mgTimeEl.textContent = mgState.timeLeft;
+      mgLivesEl.textContent = '❤️'.repeat(Math.max(0, mgState.lives)) + '🖤'.repeat(Math.max(0, 3 - mgState.lives));
+    }
+
+    function spawnMgPop(xPercent, yPx, text, isPositive) {
+      const pop = document.createElement('div');
+      pop.textContent = text;
+      pop.className = `mg-pop absolute text-sm sm:text-base font-extrabold drop-shadow ${
+        isPositive ? 'text-emerald-600' : 'text-rose-600'
+      }`;
+      pop.style.left = `${xPercent}%`;
+      pop.style.top = `${yPx}px`;
+      mgPopsEl.appendChild(pop);
+      setTimeout(() => pop.remove(), 700);
+    }
+
+    function spawnMgItem() {
+      const isBad = Math.random() < 0.28;
+      const def = isBad
+        ? MG_BAD_ITEMS[Math.floor(Math.random() * MG_BAD_ITEMS.length)]
+        : MG_GOOD_ITEMS[Math.floor(Math.random() * MG_GOOD_ITEMS.length)];
+
+      const el = document.createElement('div');
+      el.className = 'absolute text-2xl sm:text-3xl -translate-x-1/2 -translate-y-1/2 drop-shadow-sm select-none';
+      el.textContent = def.emoji;
+      const x = 8 + Math.random() * 84; // %
+      el.style.left = `${x}%`;
+      el.style.top = '-28px';
+      mgItemsEl.appendChild(el);
+
+      const speed = isBad
+        ? 155 + Math.random() * 85
+        : 130 + Math.random() * 90;
+
+      mgState.items.push({
+        el,
+        x,
+        y: -28,
+        speed,
+        isBad,
+        points: isBad ? 0 : def.points
+      });
+    }
+
+    function clearMgItems() {
+      mgState.items.forEach((item) => item.el.remove());
+      mgState.items = [];
+      mgItemsEl.innerHTML = '';
+      mgPopsEl.innerHTML = '';
+    }
+
+    function setMgPlayerPosition(percent) {
+      mgState.playerX = Math.max(9, Math.min(91, percent));
+      mgPlayerEl.style.left = `${mgState.playerX}%`;
+    }
+
+    function openFoodMinigame() {
+      mgOverlayEl.classList.remove('hidden');
+      startFoodMinigame();
+    }
+
+    function closeFoodMinigame() {
+      stopFoodMinigameLoop();
+      mgOverlayEl.classList.add('hidden');
+      setSpritePose('idle');
+    }
+
+    function stopFoodMinigameLoop() {
+      mgState.running = false;
+      if (mgState.rafId) {
+        cancelAnimationFrame(mgState.rafId);
+        mgState.rafId = null;
+      }
+      if (mgState.secondTimer) {
+        clearInterval(mgState.secondTimer);
+        mgState.secondTimer = null;
+      }
+      mgState.keys.left = false;
+      mgState.keys.right = false;
+      mgState.dragging = false;
+    }
+
+    function startFoodMinigame() {
+      stopFoodMinigameLoop();
+      clearMgItems();
+      mgResultModalEl.classList.add('hidden');
+
+      // Show feeding/eating pose matching current relationship
+      const isGood = state.relationship >= 50;
+      mgPlayerImgEl.src = isGood ? SPRITES.good.feed.src : SPRITES.bad.feed.src;
+
+      mgState.score = 0;
+      mgState.lives = 3;
+      mgState.timeLeft = 35;
+      mgState.spawnTimer = 0.2;
+      mgState.lastFrameTime = performance.now();
+      mgState.running = true;
+
+      setMgPlayerPosition(50);
+      updateMgHUD();
+
+      mgState.secondTimer = setInterval(() => {
+        if (!mgState.running) return;
+        mgState.timeLeft -= 1;
+        updateMgHUD();
+        if (mgState.timeLeft <= 0) {
+          finishFoodMinigame();
+        }
+      }, 1000);
+
+      mgState.rafId = requestAnimationFrame(mgGameLoop);
+    }
+
+    function mgGameLoop(now) {
+      if (!mgState.running) return;
+
+      const dt = Math.min(0.05, (now - mgState.lastFrameTime) / 1000);
+      mgState.lastFrameTime = now;
+
+      // Keyboard / touch button movement
+      const moveSpeed = 72; // % per second
+      if (mgState.keys.left) setMgPlayerPosition(mgState.playerX - moveSpeed * dt);
+      if (mgState.keys.right) setMgPlayerPosition(mgState.playerX + moveSpeed * dt);
+
+      // Spawning
+      mgState.spawnTimer -= dt;
+      if (mgState.spawnTimer <= 0) {
+        spawnMgItem();
+        mgState.spawnTimer = 0.62 + Math.random() * 0.42;
+      }
+
+      const arenaRect = mgArenaEl.getBoundingClientRect();
+      const arenaHeight = arenaRect.height || 380;
+      const arenaWidth = arenaRect.width || 600;
+      const catchYMin = arenaHeight - 102;
+      const catchYMax = arenaHeight - 16;
+      const playerCenterPx = (mgState.playerX / 100) * arenaWidth;
+      const catchHalfWidth = Math.max(44, arenaWidth * 0.085);
+
+      for (let i = mgState.items.length - 1; i >= 0; i--) {
+        const item = mgState.items[i];
+        item.y += item.speed * dt;
+        item.el.style.top = `${item.y}px`;
+
+        const itemXPx = (item.x / 100) * arenaWidth;
+
+        // Check catch collision
+        if (item.y >= catchYMin && item.y <= catchYMax && Math.abs(itemXPx - playerCenterPx) <= catchHalfWidth) {
+          item.el.remove();
+          mgState.items.splice(i, 1);
+
+          if (item.isBad) {
+            mgState.lives -= 1;
+            spawnMgPop(item.x, item.y - 10, '-1 ❤️', false);
+            updateMgHUD();
+            if (mgState.lives <= 0) {
+              finishFoodMinigame();
+              return;
+            }
+          } else {
+            mgState.score += item.points;
+            spawnMgPop(item.x, item.y - 10, `+${item.points}`, true);
+            updateMgHUD();
+          }
+          continue;
+        }
+
+        // Remove if fallen off screen
+        if (item.y > arenaHeight + 35) {
+          item.el.remove();
+          mgState.items.splice(i, 1);
+        }
+      }
+
+      mgState.rafId = requestAnimationFrame(mgGameLoop);
+    }
+
+    function finishFoodMinigame() {
+      stopFoodMinigameLoop();
+
+      // Calculate relationship bonus/penalty
+      let relDelta = 0;
+      if (mgState.score >= 120) relDelta = 12;
+      else if (mgState.score >= 70) relDelta = 8;
+      else if (mgState.score >= 30) relDelta = 4;
+      else if (mgState.lives <= 0 && mgState.score < 20) relDelta = -5;
+
+      if (relDelta !== 0) {
+        adjustRelationship(relDelta);
+      }
+
+      const isGood = state.relationship >= 50;
+      mgFinalScoreEl.textContent = mgState.score;
+
+      if (relDelta > 0) {
+        mgRelBadgeEl.textContent = `+${relDelta}% к отношениям`;
+        mgRelBadgeEl.className = 'px-3 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-300/40 text-emerald-200 font-semibold';
+      } else if (relDelta < 0) {
+        mgRelBadgeEl.textContent = `${relDelta}% к отношениям`;
+        mgRelBadgeEl.className = 'px-3 py-1.5 rounded-xl bg-rose-500/25 border border-rose-300/40 text-rose-200 font-semibold';
+      } else {
+        mgRelBadgeEl.textContent = '0% к отношениям';
+        mgRelBadgeEl.className = 'px-3 py-1.5 rounded-xl bg-slate-700/60 border border-white/20 text-slate-200 font-semibold';
+      }
+
+      // Reaction line based on Nox's current mood
+      if (isGood) {
+        if (mgState.score >= 70) {
+          mgNoxReactionEl.textContent = `«Ого, сколько вкусняшек! Спасибо, ${state.playerName}, это было даже веселее, чем рисовать созвездия.»`;
+        } else if (mgState.score >= 30) {
+          mgNoxReactionEl.textContent = '«Мням... неплохо получилось. Если хочешь, можем попробовать ещё раз.»';
+        } else {
+          mgNoxReactionEl.textContent = '«Эх, почти ничего не поймали... ну, в следующий раз точно выйдет лучше.»';
+        }
+      } else {
+        if (mgState.score >= 70) {
+          mgNoxReactionEl.textContent = '«Хмф... ладно, это было не так уж и ужасно. Можешь гордиться собой.»';
+        } else {
+          mgNoxReactionEl.textContent = '«Ты нарочно кидаешь мне всякую гадость? Раздражает...»';
+        }
+      }
+
+      mgResultModalEl.classList.remove('hidden');
+    }
+
+    // Mini-game controls: Keyboard
+    window.addEventListener('keydown', (e) => {
+      if (!mgState.running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') {
+        mgState.keys.left = true;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
+        mgState.keys.right = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') {
+        mgState.keys.left = false;
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') {
+        mgState.keys.right = false;
+      }
+    });
+
+    // Mini-game controls: Mouse & Touch drag directly on arena
+    function movePlayerToClientX(clientX) {
+      const rect = mgArenaEl.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const percent = ((clientX - rect.left) / rect.width) * 100;
+      setMgPlayerPosition(percent);
+    }
+
+    mgArenaEl.addEventListener('pointerdown', (e) => {
+      if (!mgState.running) return;
+      mgState.dragging = true;
+      movePlayerToClientX(e.clientX);
+    });
+
+    mgArenaEl.addEventListener('pointermove', (e) => {
+      if (!mgState.running || !mgState.dragging) return;
+      movePlayerToClientX(e.clientX);
+    });
+
+    window.addEventListener('pointerup', () => {
+      mgState.dragging = false;
+    });
+
+    // Mini-game controls: Mobile Left/Right buttons
+    const bindHoldBtn = (btn, dir) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        mgState.keys[dir] = true;
+      });
+      btn.addEventListener('pointerup', () => { mgState.keys[dir] = false; });
+      btn.addEventListener('pointerleave', () => { mgState.keys[dir] = false; });
+      btn.addEventListener('pointercancel', () => { mgState.keys[dir] = false; });
+    };
+    bindHoldBtn(mgLeftBtnEl, 'left');
+    bindHoldBtn(mgRightBtnEl, 'right');
+
+    // Mini-game overlay buttons
+    mgExitBtnEl.addEventListener('click', closeFoodMinigame);
+    mgReturnBtnEl.addEventListener('click', closeFoodMinigame);
+    mgReplayBtnEl.addEventListener('click', startFoodMinigame);
+  </script>
+</body>
+</html>
+```let prevMode = getNoxMode();
+
+function getNoxMode() {
+  if (state.affinity <= -1) return "alt"; // Вторая личность начиная с -1
+  if (state.affinity < 50) return "dark";
+  return "light";
+}
+
+function updateNoxVisuals(action = "idle") {
+  const mode = getNoxMode();
+  const justEnteredAlt = prevMode !== "alt" && mode === "alt";
+  prevMode = mode;
+
+  const img = document.getElementById("nox-sprite");
+  img.src = NOX_POSES[mode][action] || NOX_POSES[mode].idle;
+
+  document.body.classList.toggle("mode-alt", mode === "alt");
+
+  if (justEnteredAlt) {
+    showDialogueLine("Нокс", "Треснуло... Наконец-то мне не нужно притворяться.");
+  }
+}
